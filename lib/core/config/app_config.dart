@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show appFlavor;
 /// Centralized app configuration with environment-aware switching.
 ///
 /// Use `--flavor prod` to target cloud services and the production app identity.
+/// Use `--flavor staging` for the prod identity against the staging API.
 /// Defaults to `dev` (local infrastructure via Docker Compose).
 abstract final class AppConfig {
   // Native flavor takes precedence so ENV cannot mismatch the installed app.
@@ -10,9 +11,13 @@ abstract final class AppConfig {
   static const _env =
       appFlavor ?? String.fromEnvironment('ENV', defaultValue: 'dev');
   static bool get isProduction => _env == 'prod';
-  static String get displayName => isProduction ? 'Planthor' : 'Planthor Dev';
+  static bool get isStaging => _env == 'staging';
 
-  static String get _defaultScheme => isProduction ? 'https' : 'http';
+  /// Staging mirrors prod everywhere except the Resource API host.
+  static bool get _isCloud => isProduction || isStaging;
+  static String get displayName => _isCloud ? 'Planthor' : 'Planthor Dev';
+
+  static String get _defaultScheme => _isCloud ? 'https' : 'http';
 
   // ── Keycloak ──────────────────────────────────────────────────────────
 
@@ -32,13 +37,13 @@ abstract final class AppConfig {
     final finalScheme = scheme.isNotEmpty ? scheme : _defaultScheme;
     final finalHost = host.isNotEmpty
         ? host
-        : (isProduction
+        : (_isCloud
               ? 'auth.planthor.space'
               : const String.fromEnvironment(
                   'API_HOST',
                   defaultValue: 'localhost',
                 ));
-    final defaultPort = isProduction ? '' : '8180';
+    final defaultPort = _isCloud ? '' : '8180';
     final finalPort = port.isNotEmpty
         ? ':$port'
         : (defaultPort.isNotEmpty ? ':$defaultPort' : '');
@@ -54,11 +59,33 @@ abstract final class AppConfig {
       '$keycloakBase/protocol/openid-connect/logout';
 
   static const clientId = 'planthor-ios';
-  static String get callbackScheme =>
-      isProduction ? 'planthor' : 'planthor-dev';
+  static String get callbackScheme => _isCloud ? 'planthor' : 'planthor-dev';
   static String get redirectUri => '$callbackScheme://callback';
   static String get postLogoutUri => redirectUri;
   static const scopes = ['openid', 'profile', 'email', 'offline_access'];
+
+  /// Keycloak account console page where the user changes their password.
+  static String get accountSecurityUrl =>
+      '$keycloakBase/account/account-security/signing-in';
+
+  /// Keycloak account console page listing active sessions and devices.
+  /// The user can sign out other devices from here.
+  static String get accountDevicesUrl =>
+      '$keycloakBase/account/account-security/device-activity';
+
+  // ── Legal ─────────────────────────────────────────────────────────────
+
+  /// Override with --dart-define=PRIVACY_POLICY_URL=...
+  static const privacyPolicyUrl = String.fromEnvironment(
+    'PRIVACY_POLICY_URL',
+    defaultValue: 'https://planthor.space/privacy',
+  );
+
+  /// Override with --dart-define=TERMS_OF_SERVICE_URL=...
+  static const termsOfServiceUrl = String.fromEnvironment(
+    'TERMS_OF_SERVICE_URL',
+    defaultValue: 'https://planthor.space/terms',
+  );
 
   /// `true` for dev (localhost HTTP), `false` for prod (HTTPS).
   static bool get allowInsecureConnections => !keycloakBase.startsWith('https');
@@ -69,7 +96,7 @@ abstract final class AppConfig {
   /// Resolves in this order:
   /// 1. --dart-define=API_URL=... (e.g. https://my-api.example.com)
   /// 2. --dart-define=API_SCHEME/API_HOST/API_PORT
-  /// 3. Dev defaults (localhost, port 5008) / Prod defaults
+  /// 3. Dev defaults (localhost, port 5008) / Staging / Prod defaults
   static String get apiBase {
     const customUrl = String.fromEnvironment('API_URL');
     if (customUrl.isNotEmpty) return customUrl;
@@ -81,8 +108,12 @@ abstract final class AppConfig {
     final finalScheme = scheme.isNotEmpty ? scheme : _defaultScheme;
     final finalHost = host.isNotEmpty
         ? host
-        : (isProduction ? 'api.planthor.space' : 'localhost');
-    final defaultPort = isProduction ? '' : '5008';
+        : (isProduction
+              ? 'api.planthor.space'
+              : isStaging
+              ? 'planthor-api.honle.fun'
+              : 'localhost');
+    final defaultPort = _isCloud ? '' : '5008';
     final finalPort = port.isNotEmpty
         ? ':$port'
         : (defaultPort.isNotEmpty ? ':$defaultPort' : '');

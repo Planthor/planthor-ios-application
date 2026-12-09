@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planthor_ios_application/features/auth/presentation/privacy_security_screen.dart';
 import 'package:planthor_ios_application/features/auth/presentation/profile_screen.dart';
 import 'package:planthor_ios_application/features/connect_apps/providers/strava_connection_provider.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fakes.dart';
 
@@ -85,6 +88,21 @@ void main() {
       await tester.pumpWidget(_wrap());
       await tester.pump();
       expect(find.text('Privacy & Security'), findsOneWidget);
+    });
+
+    testWidgets('tapping Privacy & Security opens the screen', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(_wrap());
+      await tester.pump();
+      final row = find.text('Privacy & Security');
+      await tester.scrollUntilVisible(
+        row,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.byType(PrivacySecurityScreen), findsOneWidget);
     });
 
     testWidgets('shows Sign Out button', (tester) async {

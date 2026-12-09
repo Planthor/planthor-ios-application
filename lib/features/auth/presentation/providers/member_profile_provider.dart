@@ -15,7 +15,7 @@ class MemberProfileNotifier extends AsyncNotifier<Member?> {
   @override
   Future<Member?> build() async {
     final authState = ref.watch(authProvider);
-    final token = authState.valueOrNull;
+    final token = authState.value;
     if (token == null) return null;
 
     final repository = ref.watch(memberRepositoryProvider);
@@ -27,9 +27,9 @@ class MemberProfileNotifier extends AsyncNotifier<Member?> {
   }
 
   Future<void> updateAutoLink(bool value) async {
-    if (ref.read(authProvider).valueOrNull == null) return;
+    if (ref.read(authProvider).value == null) return;
 
-    final currentMember = state.valueOrNull;
+    final currentMember = state.value;
 
     // Optimistic update if we have a current member
     if (currentMember != null) {

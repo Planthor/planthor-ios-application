@@ -56,11 +56,9 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
   @override
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<AuthToken?>>(authProvider, (prev, next) {
-      if (prev?.valueOrNull == null &&
-          next.valueOrNull != null &&
-          !_welcomeShown) {
+      if (prev?.value == null && next.value != null && !_welcomeShown) {
         _welcomeShown = true;
-        final name = _resolveDisplayName(next.valueOrNull!);
+        final name = _resolveDisplayName(next.value!);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -87,7 +85,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
     final isPlanDetails =
         RegExp(r'^/plans/[^/]+$').hasMatch(location) &&
         location != '/plans/new';
-    final avatarUrl = _resolveAvatarUrl(ref.watch(authProvider).valueOrNull);
+    final avatarUrl = _resolveAvatarUrl(ref.watch(authProvider).value);
 
     return Scaffold(
       appBar: PlanthorAppBar(

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:planthor_ios_application/core/config/app_config.dart';
+import 'package:planthor_ios_application/features/auth/domain/entities/member.dart';
+import 'package:planthor_ios_application/features/auth/presentation/providers/auth_provider.dart';
+import 'package:planthor_ios_application/features/auth/presentation/providers/member_profile_provider.dart';
 import 'package:planthor_ios_application/features/auth/presentation/personal_information_screen.dart';
 
 import '../helpers/fakes.dart';
@@ -12,6 +16,31 @@ Widget _wrap() => ProviderScope(
 
 Widget _wrapNull() => ProviderScope(
   overrides: unauthOverrides(),
+  child: const MaterialApp(home: PersonalInformationScreen()),
+);
+
+const _member = Member(
+  id: 'm-1',
+  firstName: 'Ada',
+  middleName: 'K',
+  lastName: 'Lovelace',
+  pathAvatar: 'avatars/ada.png',
+  autoLinkPlansAndActivityApplications: false,
+);
+
+class _FakeMemberWithData extends MemberProfileNotifier {
+  @override
+  Future<Member?> build() async => _member;
+
+  @override
+  Future<void> updateAutoLink(bool value) async {}
+}
+
+Widget _wrapMember() => ProviderScope(
+  overrides: [
+    authProvider.overrideWith(FakeAuth.new),
+    memberProfileProvider.overrideWith(_FakeMemberWithData.new),
+  ],
   child: const MaterialApp(home: PersonalInformationScreen()),
 );
 
@@ -94,41 +123,33 @@ void main() {
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
     });
 
-    testWidgets('shows Delete Account action', (tester) async {
-      await tester.pumpWidget(_wrap());
-      await tester.pump();
+    testWidgets('header and form use member API data', (tester) async {
+      await tester.pumpWidget(_wrapMember());
+      await tester.pumpAndSettle();
 
-      final deleteAccount = find.byKey(const Key('delete-account-row'));
-      await tester.scrollUntilVisible(
-        deleteAccount,
-        300,
-        scrollable: find.byType(Scrollable).first,
+      expect(find.text('Ada K Lovelace'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Ada'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Lovelace'), findsOneWidget);
+
+      final avatar = tester.widget<CircleAvatar>(
+        find.byType(CircleAvatar).first,
       );
-      expect(deleteAccount, findsOneWidget);
-      expect(find.text('Delete Account'), findsOneWidget);
+      expect(
+        (avatar.backgroundImage! as NetworkImage).url,
+        '${AppConfig.apiBase}/avatars/ada.png',
+      );
     });
 
-    testWidgets('opens and cancels delete-account confirmation', (
-      tester,
-    ) async {
+    testWidgets('hides top-bar profile avatar', (tester) async {
       await tester.pumpWidget(_wrap());
       await tester.pump();
+      expect(find.byKey(const Key('profile-avatar')), findsNothing);
+    });
 
-      final deleteAccount = find.byKey(const Key('delete-account-row'));
-      await tester.scrollUntilVisible(
-        deleteAccount,
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(deleteAccount);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Yes, Delete My Account'), findsOneWidget);
-      expect(find.byKey(const Key('cancel-delete-account')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('cancel-delete-account')));
-      await tester.pumpAndSettle();
-      expect(find.text('Yes, Delete My Account'), findsNothing);
+    testWidgets('does not show Delete Account action', (tester) async {
+      await tester.pumpWidget(_wrap());
+      await tester.pump();
+      expect(find.byKey(const Key('delete-account-row')), findsNothing);
     });
   });
 }

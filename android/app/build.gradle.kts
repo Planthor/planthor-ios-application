@@ -51,6 +51,11 @@ android {
             resValue("string", "app_name", "Planthor")
             manifestPlaceholders["appAuthRedirectScheme"] = "planthor"
         }
+        create("staging") {
+            dimension = "environment"
+            resValue("string", "app_name", "Planthor")
+            manifestPlaceholders["appAuthRedirectScheme"] = "planthor"
+        }
     }
 }
 

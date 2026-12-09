@@ -34,7 +34,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return location == '/' ? null : '/';
       }
 
-      final isAuth = authState.valueOrNull != null;
+      final isAuth = authState.value != null;
       final onAuthStack = location.startsWith('/sign-in');
 
       if (!isAuth && !onAuthStack) return '/sign-in';
