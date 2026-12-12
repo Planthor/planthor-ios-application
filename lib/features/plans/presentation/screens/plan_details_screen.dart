@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:planthor_ios_application/core/layout/app_spacing.dart';
+import 'package:planthor_ios_application/core/router/app_routes.dart';
 import 'package:planthor_ios_application/core/theme/app_colors.dart';
 import 'package:planthor_ios_application/features/plans/data/repositories/plan_repository.dart';
 import 'package:planthor_ios_application/features/plans/presentation/providers/personal_plans_provider.dart';
@@ -139,7 +140,7 @@ class _PlanDetailsScreenState extends ConsumerState<PlanDetailsScreen> {
     try {
       await ref.read(planRepositoryProvider).deletePlan(plan.id);
       ref.invalidate(personalPlansProvider);
-      if (mounted) context.go('/plans');
+      if (mounted) context.go(AppRoutes.plans);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
