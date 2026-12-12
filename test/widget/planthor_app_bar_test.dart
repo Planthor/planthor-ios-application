@@ -65,6 +65,18 @@ void main() {
       await tester.tap(find.byKey(const Key('notifications-button')));
       expect(tapped, isTrue);
     });
+
+    testWidgets('hides profile avatar when showAvatar is false', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(appBar: PlanthorAppBar(showAvatar: false)),
+        ),
+      );
+      expect(find.byKey(const Key('profile-avatar')), findsNothing);
+      expect(find.byKey(const Key('notifications-button')), findsOneWidget);
+    });
   });
 }
 

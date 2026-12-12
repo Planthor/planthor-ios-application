@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:planthor_ios_application/features/auth/domain/entities/auth_token.dart';
 import 'package:planthor_ios_application/features/auth/presentation/providers/auth_provider.dart';
 import 'package:planthor_ios_application/features/auth/presentation/providers/member_profile_provider.dart';
@@ -56,7 +57,7 @@ class FakeAuth extends Auth {
   }
 
   @override
-  Future<AuthToken?> refreshTokens() async => state.valueOrNull;
+  Future<AuthToken?> refreshTokens() async => state.value;
 }
 
 class FakeAuthNull extends Auth {

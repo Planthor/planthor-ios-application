@@ -13,7 +13,7 @@ final apiClientProvider = Provider<Dio>((ref) {
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
-        final token = ref.read(authProvider).valueOrNull?.accessToken;
+        final token = ref.read(authProvider).value?.accessToken;
         if (token != null) {
           options.headers['Authorization'] = 'Bearer $token';
         }

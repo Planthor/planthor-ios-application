@@ -103,6 +103,42 @@
                 "--flavor",
                 "prod"
             ]
+        },
+        {
+            "name": "Planthor | Staging | iOS / Android | Debug",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "program": "${workspaceFolder}/lib/main.dart",
+            "flutterMode": "debug",
+            "toolArgs": [
+                "--flavor",
+                "staging"
+            ]
+        },
+        {
+            "name": "Planthor | Staging | iOS / Android | Profile",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "program": "${workspaceFolder}/lib/main.dart",
+            "flutterMode": "profile",
+            "toolArgs": [
+                "--flavor",
+                "staging"
+            ]
+        },
+        {
+            "name": "Planthor | Staging | iOS / Android | Release",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "program": "${workspaceFolder}/lib/main.dart",
+            "flutterMode": "release",
+            "toolArgs": [
+                "--flavor",
+                "staging"
+            ]
         }
     ],
     "inputs": [

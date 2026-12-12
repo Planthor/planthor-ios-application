@@ -11,6 +11,7 @@ class PlanthorAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onNotificationTap,
     this.onProfileTap,
     this.avatarUrl,
+    this.showAvatar = true,
   });
 
   final bool showBack;
@@ -19,6 +20,9 @@ class PlanthorAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onNotificationTap;
   final VoidCallback? onProfileTap;
   final String? avatarUrl;
+
+  /// Hides the profile avatar on the right (e.g. on the profile sub-pages).
+  final bool showAvatar;
 
   @override
   Size get preferredSize => const Size.fromHeight(75);
@@ -96,26 +100,27 @@ class PlanthorAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
 
-                GestureDetector(
-                  key: const Key('profile-avatar'),
-                  onTap: onProfileTap,
-                  child: Semantics(
-                    button: true,
-                    label: 'Open profile',
-                    child: CircleAvatar(
-                      radius: 20,
-                      backgroundColor: AppColors.metricSurface,
-                      foregroundImage: avatarUrl == null || avatarUrl!.isEmpty
-                          ? null
-                          : NetworkImage(avatarUrl!),
-                      child: const Icon(
-                        Icons.person,
-                        color: AppColors.inactive,
-                        size: 22,
+                if (showAvatar)
+                  GestureDetector(
+                    key: const Key('profile-avatar'),
+                    onTap: onProfileTap,
+                    child: Semantics(
+                      button: true,
+                      label: 'Open profile',
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: AppColors.metricSurface,
+                        foregroundImage: avatarUrl == null || avatarUrl!.isEmpty
+                            ? null
+                            : NetworkImage(avatarUrl!),
+                        child: const Icon(
+                          Icons.person,
+                          color: AppColors.inactive,
+                          size: 22,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ),

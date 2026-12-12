@@ -149,10 +149,7 @@ void main() {
 
         expect(find.text('Planthor Member'), findsOneWidget);
         expect(tester.widget<Switch>(_autoLinkSwitch).value, initiallyEnabled);
-        expect(
-          container.read(memberProfileProvider).valueOrNull?.id,
-          _memberId,
-        );
+        expect(container.read(memberProfileProvider).value?.id, _memberId);
 
         await tester.tap(_autoLinkSwitch);
         await tester.pumpAndSettle();
@@ -244,7 +241,7 @@ void main() {
   ) async {
     api.getStatus = 503;
     await showProfile(tester);
-    expect(container.read(memberProfileProvider).valueOrNull, isNull);
+    expect(container.read(memberProfileProvider).value, isNull);
 
     api.getStatus = 200;
     await tester.tap(_autoLinkSwitch);
@@ -269,7 +266,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.requests, isEmpty);
-    expect(container.read(memberProfileProvider).valueOrNull, isNull);
+    expect(container.read(memberProfileProvider).value, isNull);
     expect(tester.widget<Switch>(_autoLinkSwitch).value, isFalse);
   });
 }

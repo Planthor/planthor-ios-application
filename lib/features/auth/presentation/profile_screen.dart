@@ -4,7 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:planthor_ios_application/core/theme/app_colors.dart';
 import 'package:planthor_ios_application/core/utils/jwt_utils.dart';
 import 'package:planthor_ios_application/features/auth/presentation/personal_information_screen.dart';
-import 'package:planthor_ios_application/core/config/app_config.dart';
+import 'package:planthor_ios_application/features/auth/presentation/privacy_security_screen.dart';
+import 'package:planthor_ios_application/features/auth/presentation/utils/member_display.dart';
+import 'package:planthor_ios_application/features/auth/presentation/widgets/settings_widgets.dart';
 import 'package:planthor_ios_application/features/auth/presentation/providers/auth_provider.dart';
 import 'package:planthor_ios_application/features/auth/presentation/providers/member_profile_provider.dart';
 import 'package:planthor_ios_application/features/connect_apps/presentation/connect_apps_screen.dart';
@@ -48,11 +50,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 24),
 
             // ── 3. Settings section ──
-            const _SectionLabel(label: 'SETTINGS'),
+            const SettingsSectionLabel(label: 'SETTINGS'),
             const SizedBox(height: 8),
-            _SettingsCard(
+            SettingsCard(
               children: [
-                _SettingsRowNav(
+                SettingsNavRow(
                   icon: Icons.person_outline,
                   title: 'Personal Information',
                   subtitle: 'Name, Email, Password',
@@ -68,9 +70,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 24),
 
             // ── 4. Units section ──
-            const _SectionLabel(label: 'UNITS'),
+            const SettingsSectionLabel(label: 'UNITS'),
             const SizedBox(height: 8),
-            _SettingsCard(
+            SettingsCard(
               children: [
                 _RadioRow(
                   title: 'Kilometers',
@@ -90,11 +92,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 24),
 
             // ── 5. Preferences section ──
-            const _SectionLabel(label: 'PREFERENCES'),
+            const SettingsSectionLabel(label: 'PREFERENCES'),
             const SizedBox(height: 8),
-            _SettingsCard(
+            SettingsCard(
               children: [
-                _ToggleRow(
+                SettingsToggleRow(
                   icon: Icons.notifications_active_outlined,
                   title: 'Push Notifications',
                   subtitle: 'Workout reminders, goals',
@@ -106,11 +108,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     final memberAsync = ref.watch(memberProfileProvider);
                     final autoLink =
                         memberAsync
-                            .valueOrNull
+                            .value
                             ?.autoLinkPlansAndActivityApplications ??
                         false;
 
-                    return _ToggleRow(
+                    return SettingsToggleRow(
                       icon: Icons.sync,
                       title: 'Auto Link Plans and Activity Applications',
                       subtitle: 'Automatically link external activities',
@@ -123,11 +125,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     );
                   },
                 ),
-                _SettingsRowNav(
+                SettingsNavRow(
                   icon: Icons.shield_outlined,
                   title: 'Privacy & Security',
                   subtitle: 'Data sharing, visibility',
-                  onTap: () {},
+                  onTap: () => Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PrivacySecurityScreen(),
+                    ),
+                  ),
                   showDivider: false,
                 ),
               ],
@@ -153,28 +159,20 @@ class _ProfileHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final memberAsync = ref.watch(memberProfileProvider);
-    final member = memberAsync.valueOrNull;
+    final member = memberAsync.value;
 
     // Fall back to JWT claims when the member profile is unavailable.
-    final String displayName;
-    final String avatarUrl;
-    if (member != null) {
-      displayName = member.displayName;
-      final raw = member.pathAvatar;
-      avatarUrl = raw.isEmpty
-          ? ''
-          : raw.startsWith('http')
-          ? raw
-          : '${AppConfig.apiBase}/$raw';
-    } else {
-      final token = ref.watch(authProvider).valueOrNull;
-      final claims = token != null ? decodeJwtPayload(token.accessToken) : null;
-      displayName =
-          (claims?['name'] as String?) ??
-          (claims?['preferred_username'] as String?) ??
-          'User';
-      avatarUrl = claims?['avatarUrl'] as String? ?? '';
+    final token = ref.watch(authProvider).value;
+    Map<String, dynamic>? claims;
+    if (token != null) {
+      try {
+        claims = decodeJwtPayload(token.accessToken);
+      } on FormatException {
+        claims = null;
+      }
     }
+    final displayName = resolveDisplayName(member, claims);
+    final avatarUrl = resolveAvatarUrl(member, claims);
 
     return Column(
       children: [
@@ -363,133 +361,8 @@ class _StatCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Settings card container
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.children});
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle, width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 20,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: Column(children: children),
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text(
-        label,
-        style: GoogleFonts.inter(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textMuted,
-          letterSpacing: 1.2,
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Settings row variants
 // ─────────────────────────────────────────────────────────────────────────────
-
-class _SettingsRowNav extends StatelessWidget {
-  const _SettingsRowNav({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.showDivider = true,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool showDivider;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                // Icon bubble
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.planthorBlue.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Icon(icon, size: 20, color: AppColors.planthorBlue),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textMain,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: AppColors.outline,
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (showDivider)
-          const Divider(height: 1, indent: 70, color: AppColors.borderSubtle),
-      ],
-    );
-  }
-}
 
 class _RadioRow extends StatelessWidget {
   const _RadioRow({
@@ -555,80 +428,6 @@ class _RadioRow extends StatelessWidget {
   }
 }
 
-class _ToggleRow extends StatelessWidget {
-  const _ToggleRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceContainer,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 20, color: AppColors.outline),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMain,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                value: value,
-                onChanged: onChanged,
-                activeThumbColor: AppColors.surfaceCard,
-                activeTrackColor: AppColors.planthorBlue,
-                inactiveThumbColor: AppColors.surfaceCard,
-                inactiveTrackColor: AppColors.borderSubtle,
-                trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1, indent: 70, color: AppColors.borderSubtle),
-      ],
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Sign out button
 // ─────────────────────────────────────────────────────────────────────────────
@@ -686,7 +485,7 @@ class _ConnectToAppsRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status =
-        ref.watch(stravaConnectionProvider).valueOrNull ??
+        ref.watch(stravaConnectionProvider).value ??
         StravaConnectionStatus.disconnected;
     final subtitle = switch (status) {
       StravaConnectionStatus.connected => 'Strava (Connected)',
@@ -694,7 +493,7 @@ class _ConnectToAppsRow extends ConsumerWidget {
       StravaConnectionStatus.disconnected => 'Strava (Not connected)',
     };
 
-    return _SettingsRowNav(
+    return SettingsNavRow(
       icon: Icons.watch_outlined,
       title: 'Connect to apps',
       subtitle: subtitle,

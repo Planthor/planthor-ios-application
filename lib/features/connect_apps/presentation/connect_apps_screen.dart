@@ -19,7 +19,7 @@ class ConnectAppsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final status =
-        ref.watch(stravaConnectionProvider).valueOrNull ??
+        ref.watch(stravaConnectionProvider).value ??
         StravaConnectionStatus.disconnected;
 
     ref.listen<AsyncValue<StravaConnectionStatus>>(stravaConnectionProvider, (
