@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:planthor_ios_application/core/router/app_routes.dart';
+import 'package:planthor_ios_application/features/auth/domain/entities/auth_token.dart';
 import 'package:planthor_ios_application/features/auth/presentation/providers/auth_provider.dart';
 import 'package:planthor_ios_application/features/auth/presentation/account_deleted_screen.dart';
 import 'package:planthor_ios_application/features/auth/presentation/sign_in_screen.dart';
@@ -20,60 +22,70 @@ class _AuthRefreshNotifier extends ChangeNotifier {
   }
 }
 
+/// Resolves the auth-based redirect for [location], or null to stay.
+String? _authRedirect(AsyncValue<AuthToken?> authState, String location) {
+  if (authState.isLoading) {
+    return location == AppRoutes.splash ? null : AppRoutes.splash;
+  }
+
+  final isAuth = authState.value != null;
+  final onAuthStack = location.startsWith(AppRoutes.signIn);
+
+  if (!isAuth && !onAuthStack) return AppRoutes.signIn;
+  if (isAuth && (onAuthStack || location == AppRoutes.splash)) {
+    return AppRoutes.home;
+  }
+  return null;
+}
+
+PersonalPlan? _planFromExtra(GoRouterState state) {
+  final extra = state.extra;
+  return extra is PersonalPlan ? extra : null;
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final notifier = _AuthRefreshNotifier(ref);
 
   return GoRouter(
-    initialLocation: '/',
+    initialLocation: AppRoutes.splash,
     refreshListenable: notifier,
-    redirect: (context, state) {
-      final authState = ref.read(authProvider);
-      final location = state.matchedLocation;
-
-      if (authState.isLoading) {
-        return location == '/' ? null : '/';
-      }
-
-      final isAuth = authState.value != null;
-      final onAuthStack = location.startsWith('/sign-in');
-
-      if (!isAuth && !onAuthStack) return '/sign-in';
-      if (isAuth && (onAuthStack || location == '/')) return '/home';
-      return null;
-    },
+    redirect: (context, state) =>
+        _authRedirect(ref.read(authProvider), state.matchedLocation),
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const _SplashScreen()),
-      GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+      GoRoute(path: AppRoutes.splash, builder: (_, _) => const _SplashScreen()),
+      GoRoute(path: AppRoutes.signIn, builder: (_, _) => const SignInScreen()),
       GoRoute(
-        path: '/account-deleted',
+        path: AppRoutes.accountDeleted,
         builder: (_, _) => const AccountDeletedScreen(),
       ),
       ShellRoute(
         builder: (context, _, child) => MainScaffold(child: child),
         routes: [
-          GoRoute(path: '/home', builder: (_, _) => const DiscoveryScreen()),
-          GoRoute(path: '/plans', builder: (_, _) => const PlansScreen()),
           GoRoute(
-            path: '/plans/new',
+            path: AppRoutes.home,
+            builder: (_, _) => const DiscoveryScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.plans,
+            builder: (_, _) => const PlansScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.planNew,
             builder: (_, _) => const PlanFormScreen(),
           ),
           GoRoute(
-            path: '/plans/:planId/edit',
-            builder: (_, state) => PlanFormScreen(
-              plan: state.extra is PersonalPlan
-                  ? state.extra! as PersonalPlan
-                  : null,
-            ),
+            path: AppRoutes.planEdit,
+            builder: (_, state) => PlanFormScreen(plan: _planFromExtra(state)),
           ),
           GoRoute(
-            path: '/plans/:planId',
-            builder: (_, state) => PlanDetailsScreen(
-              plan: state.extra is PersonalPlan
-                  ? state.extra! as PersonalPlan
-                  : null,
-            ),
+            path: AppRoutes.planDetails,
+            builder: (_, state) =>
+                PlanDetailsScreen(plan: _planFromExtra(state)),
           ),
-          GoRoute(path: '/settings', builder: (_, _) => const ProfileScreen()),
+          GoRoute(
+            path: AppRoutes.settings,
+            builder: (_, _) => const ProfileScreen(),
+          ),
         ],
       ),
     ],

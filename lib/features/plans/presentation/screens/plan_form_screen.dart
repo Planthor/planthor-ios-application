@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:planthor_ios_application/core/layout/app_spacing.dart';
+import 'package:planthor_ios_application/core/router/app_routes.dart';
 import 'package:planthor_ios_application/core/theme/app_colors.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:planthor_ios_application/features/plans/presentation/providers/personal_plans_provider.dart';
@@ -97,70 +98,12 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
                     decoration: _inputDecoration(
                       hintText: 'e.g. Summer Marathon Prep',
                     ),
-                    validator: (value) {
-                      final name = value?.trim() ?? '';
-                      if (name.isEmpty) return 'Plan name is required';
-                      if (name.length > 50) {
-                        return 'Plan name cannot exceed 50 characters';
-                      }
-                      return null;
-                    },
+                    validator: _validateName,
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   const _FieldLabel('SPORT TYPE'),
                   const SizedBox(height: AppSpacing.sm),
-                  ref
-                      .watch(sportTypesProvider)
-                      .when(
-                        data: (sportTypes) {
-                          // The 'ALL' sport type requires special exclusivity logic if multiple selection was used,
-                          // but for single selection Dropdown, they can just pick 'ALL'.
-                          return DropdownButtonFormField<String>(
-                            key: const Key('sport-type-field'),
-                            initialValue: _sportType,
-                            isExpanded: true,
-                            hint: const Text('Select a sport type'),
-                            decoration: _inputDecoration(
-                              prefixIcon: _sportType != null
-                                  ? Icon(
-                                      _sportIcon(_sportType!),
-                                      color: AppColors.brandDark,
-                                      size: 22,
-                                    )
-                                  : null,
-                            ),
-                            icon: const Icon(
-                              Icons.keyboard_arrow_down,
-                              color: AppColors.brandDark,
-                            ),
-                            items: sportTypes
-                                .map(
-                                  (sport) => DropdownMenuItem(
-                                    value: sport.id,
-                                    child: Text(
-                                      sport.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (value) {
-                              if (value == null) return;
-                              setState(() => _sportType = value);
-                            },
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Please select a sport type';
-                              }
-                              return null;
-                            },
-                          );
-                        },
-                        loading: () =>
-                            const Center(child: CircularProgressIndicator()),
-                        error: (error, stack) =>
-                            Text('Error loading sport types: $error'),
-                      ),
+                  _buildSportTypeField(),
                   const SizedBox(height: AppSpacing.lg),
                   const _FieldLabel('TARGET DISTANCE'),
                   const SizedBox(height: AppSpacing.sm),
@@ -175,12 +118,7 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
                       hintText: 'e.g. 100',
                       suffixText: 'KM',
                     ),
-                    validator: (value) {
-                      if ((double.tryParse(value ?? '') ?? 0) <= 0) {
-                        return 'Enter a target greater than 0';
-                      }
-                      return null;
-                    },
+                    validator: _validateTarget,
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   const _FieldLabel('START DATE'),
@@ -199,53 +137,126 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
                     value: _endDate,
                     hintText: 'Month, Day, Year',
                     onTap: () => _selectDate(isStart: false),
-                    errorText: _endDate != null && _endDate!.isBefore(_today())
-                        ? 'End date cannot be in the past'
-                        : _startDate != null &&
-                              _endDate != null &&
-                              _endDate!.isBefore(_startDate!)
-                        ? 'End date must be after start date'
-                        : null,
+                    errorText: _endDateError(),
                   ),
                   const SizedBox(height: AppSpacing.xxxl),
-                  SizedBox(
-                    height: 60,
-                    child: FilledButton(
-                      key: const Key('save-plan-button'),
-                      onPressed: _canSubmit ? _savePlan : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        disabledBackgroundColor: AppColors.controlSurface,
-                        foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(
-                              widget.isEditing ? 'UPDATE PLAN' : 'SAVE PLAN',
-                              style: GoogleFonts.montserrat(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                    ),
-                  ),
+                  _buildSubmitButton(),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  static String? _validateName(String? value) {
+    final name = value?.trim() ?? '';
+    if (name.isEmpty) return 'Plan name is required';
+    if (name.length > 50) return 'Plan name cannot exceed 50 characters';
+    return null;
+  }
+
+  static String? _validateTarget(String? value) {
+    if ((double.tryParse(value ?? '') ?? 0) <= 0) {
+      return 'Enter a target greater than 0';
+    }
+    return null;
+  }
+
+  String? _endDateError() {
+    final end = _endDate;
+    if (end == null) return null;
+    if (end.isBefore(_today())) return 'End date cannot be in the past';
+    final start = _startDate;
+    if (start != null && end.isBefore(start)) {
+      return 'End date must be after start date';
+    }
+    return null;
+  }
+
+  Widget _buildSportTypeField() {
+    return ref
+        .watch(sportTypesProvider)
+        .when(
+          data: (sportTypes) {
+            // The 'ALL' sport type requires special exclusivity logic if multiple selection was used,
+            // but for single selection Dropdown, they can just pick 'ALL'.
+            return DropdownButtonFormField<String>(
+              key: const Key('sport-type-field'),
+              initialValue: _sportType,
+              isExpanded: true,
+              hint: const Text('Select a sport type'),
+              decoration: _inputDecoration(
+                prefixIcon: _sportType != null
+                    ? Icon(
+                        _sportIcon(_sportType!),
+                        color: AppColors.brandDark,
+                        size: 22,
+                      )
+                    : null,
+              ),
+              icon: const Icon(
+                Icons.keyboard_arrow_down,
+                color: AppColors.brandDark,
+              ),
+              items: sportTypes
+                  .map(
+                    (sport) => DropdownMenuItem(
+                      value: sport.id,
+                      child: Text(sport.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _sportType = value);
+              },
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Please select a sport type';
+                }
+                return null;
+              },
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stack) => Text('Error loading sport types: $error'),
+        );
+  }
+
+  Widget _buildSubmitButton() {
+    return SizedBox(
+      height: 60,
+      child: FilledButton(
+        key: const Key('save-plan-button'),
+        onPressed: _canSubmit ? _savePlan : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.brand,
+          disabledBackgroundColor: AppColors.controlSurface,
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+        ),
+        child: _isLoading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Text(
+                widget.isEditing ? 'UPDATE PLAN' : 'SAVE PLAN',
+                style: GoogleFonts.montserrat(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                ),
+              ),
       ),
     );
   }
@@ -302,7 +313,7 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
         };
         await repository.updatePlan(widget.plan!.id, updateData);
         ref.invalidate(personalPlansProvider);
-        if (mounted) context.go('/plans');
+        if (mounted) context.go(AppRoutes.plans);
       } else {
         final startDateLocal =
             '${_startDate!.year}-${_startDate!.month.toString().padLeft(2, '0')}-${_startDate!.day.toString().padLeft(2, '0')}';
@@ -328,7 +339,7 @@ class _PlanFormScreenState extends ConsumerState<PlanFormScreen> {
         };
         await repository.createPlan(createData);
         ref.invalidate(personalPlansProvider);
-        if (mounted) context.go('/plans');
+        if (mounted) context.go(AppRoutes.plans);
       }
     } catch (e) {
       if (mounted) {

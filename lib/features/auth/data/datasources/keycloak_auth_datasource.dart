@@ -76,20 +76,32 @@ class KeycloakAuthDatasource {
     final refreshToken = await _storage.read(key: _refreshTokenKey);
     if (refreshToken == null) return null;
 
-    final result = await _appAuth.token(
-      TokenRequest(
-        AppConfig.clientId,
-        AppConfig.redirectUri,
-        refreshToken: refreshToken,
-        serviceConfiguration: AuthorizationServiceConfiguration(
-          authorizationEndpoint: AppConfig.authEndpoint,
-          tokenEndpoint: AppConfig.tokenEndpoint,
-          endSessionEndpoint: AppConfig.endSessionUrl,
+    final TokenResponse result;
+    try {
+      result = await _appAuth.token(
+        TokenRequest(
+          AppConfig.clientId,
+          AppConfig.redirectUri,
+          refreshToken: refreshToken,
+          serviceConfiguration: AuthorizationServiceConfiguration(
+            authorizationEndpoint: AppConfig.authEndpoint,
+            tokenEndpoint: AppConfig.tokenEndpoint,
+            endSessionEndpoint: AppConfig.endSessionUrl,
+          ),
+          grantType: GrantType.refreshToken,
+          allowInsecureConnections: AppConfig.allowInsecureConnections,
         ),
-        grantType: GrantType.refreshToken,
-        allowInsecureConnections: AppConfig.allowInsecureConnections,
-      ),
-    );
+      );
+    } on FlutterAppAuthPlatformException catch (e) {
+      // Only a definitive rejection means the session is gone. Network and
+      // server errors are rethrown so the caller keeps the refresh token.
+      if (e.platformErrorDetails.error ==
+          FlutterAppAuthOAuthError.invalidGrant) {
+        await clearTokens();
+        return null;
+      }
+      rethrow;
+    }
 
     if (result.accessToken == null ||
         result.accessTokenExpirationDateTime == null) {
